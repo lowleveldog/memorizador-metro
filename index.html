@@ -82,7 +82,7 @@ html{scroll-padding-bottom:var(--dock,90px)}
 <div class="tabs" id="tabs">
 <button class="tab on" data-m="p">Práctica</button>
 <button class="tab" data-m="n">Normal</button>
-<button class="tab" data-m="f">No lineal</button>
+
 </div>
 <p class="desc" id="desc"></p>
 <div class="row"><select id="sel" aria-label="Línea"></select><select id="term" aria-label="Terminal de inicio"></select><button class="btn" id="new">Reiniciar</button></div>
@@ -104,19 +104,19 @@ const $=s=>document.querySelector(s);
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z]/g,"");
 const DESC={
 p:"Se te da una estación terminal. Escribe la siguiente, y la siguiente… Si no te acuerdas, pulsa No me acuerdo: la estación se revela en rojo y sigues con el resto de la línea.",
-n:"Sin pistas. Escribe estaciones: se encienden en su posición. Puedes omitir una o tocar cualquier estación apagada para saltar a ella.",
+n:"Sin pistas. Escribe estaciones: se encienden en su posición. Puedes omitir una o tocar cualquier estación apagada para saltar a ella. Con «Toda la red» escribes en cualquier orden y cada estación se enciende en todas las líneas donde está.",
 f:"Escribe estaciones en cualquier orden; si existen en el alcance elegido, se encienden solas en la silueta de su línea."
 };
 let mode="p",P,N,F,best=0,ended=false;
 const sel=$("#sel"),inp=$("#in"),msg=$("#msg"),stage=$("#stage"),skip=$("#skip"),gu=$("#giveup"),term=$("#term");
 const X=new Map();
 function say(t,c){msg.textContent=t||"";msg.className=c||"";if(c=="bad"){msg.classList.remove("shake");void msg.offsetWidth;msg.classList.add("shake")}}
-function opts(){const o=[];if(mode=="p")o.push(["r","Todas (al azar)"]);if(mode=="f")o.push(["all","Toda la red"]);keys.forEach(k=>o.push([k,D[k][0]]));
+function opts(){const o=[];if(mode=="p")o.push(["r","Todas (al azar)"]);keys.forEach(k=>o.push([k,D[k][0]]));if(mode=="n")o.push(["all","Toda la red"]);
 sel.innerHTML=o.map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}
-function terms(){const v=term.value||"r",l=sel.value,a=l=="r"||l=="all"?null:st(l);term.style.display=mode=="f"?"none":"";
+function terms(){const v=term.value||"r",l=sel.value,a=l=="r"||l=="all"?null:st(l);term.style.display=l=="all"?"none":"";
 term.innerHTML=[["1",a?"Desde "+a[0]:"Terminal 1"],["2",a?"Desde "+a[a.length-1]:"Terminal 2"],["r","Terminal al azar"]].map(([x,t])=>`<option value="${x}">${t}</option>`).join("");term.value=v}
-function ui(){skip.style.display=mode=="f"||ended?"none":"";gu.style.display=mode=="p"||ended?"none":"";skip.textContent=mode=="p"?"No me acuerdo":"Omitir"}
-function reset(){terms();say("");ended=false;inp.disabled=false;inp.value="";stage.dataset.m=mode;if(mode=="p")startP();else if(mode=="n")startN();else startF();ui();inp.focus()}
+function ui(){skip.style.display=(mode=="n"&&sel.value=="all")||ended?"none":"";gu.style.display=mode=="p"||ended?"none":"";skip.textContent=mode=="p"?"No me acuerdo":"Omitir"}
+function reset(){terms();say("");ended=false;inp.disabled=false;inp.value="";stage.dataset.m=mode=="n"&&sel.value=="all"?"f":mode;if(mode=="p")startP();else if(sel.value=="all")startF();else startN();ui();inp.focus()}
 function stop(){ended=true;inp.disabled=true;ui()}
 const vl=(a,c)=>`<ul class="vline" style="--c:${c}">${a.map(([n,ls,m])=>`<li${m?' class="miss"':""}><i class="nd" style="background:${ls.length>1?"conic-gradient("+ls.map((k,i)=>D[k][1]+" "+(i*100/ls.length)+"% "+((i+1)*100/ls.length)+"%").join(",")+")":D[ls[0]][1]}"></i>${n}${ls.length>1?` <small>${ls.map(k=>"L"+k).join(" · ")}</small>`:""}</li>`).join("")}</ul>`;
 const ring=ls=>ls.length>1?"conic-gradient("+ls.map((k,i)=>D[k][1]+" "+(i*100/ls.length)+"% "+((i+1)*100/ls.length)+"%").join(",")+")":D[ls[0]][1];
@@ -140,14 +140,14 @@ if(!q)say("No es esa. Reintenta o pulsa No me acuerdo.","bad");return false}
 function skP(){if(P.done)return;P.i++;P.miss.add(P.i);say("Era: "+P.seq[P.i],"bad");if(P.i==P.seq.length-1){P.done=true;stop()}renderP()}
 
 /* ---------- Normal ---------- */
-function startN(){const tv=term.value,names=st(sel.value).slice();if(tv=="2"||(tv=="r"&&Math.random()<.5))names.reverse();N={ln:sel.value,names,fill:names.map(()=>false),cur:0,rev:false};renderN()}
+function startN(){const tv=term.value,names=st(sel.value).slice();if(tv=="2"||(tv=="r"&&Math.random()<.5))names.reverse();N={ln:sel.value,names,fill:names.map(()=>false),cur:0,rev:false,last:null};renderN()}
 function nextEmpty(from){const n=N.names.length;for(let d=1;d<=n;d++){const j=(from+d)%n;if(!N.fill[j])return j}return -1}
-function renderN(){stage.innerHTML=cols([N.ln],(k,i,s)=>{const f=N.fill[i];return{cls:(f?"lit":N.rev?"miss":"")+(i==N.cur&&!f&&!N.rev?" cur":""),txt:f||N.rev?s:`<span class="num">${i+1}</span>`}},N.names);focusEl(".cur")}
+function renderN(){stage.innerHTML=cols([N.ln],(k,i,s)=>{const f=N.fill[i];return{cls:(f?"lit":N.rev?"miss":"")+(i==N.last&&f?" new":"")+(i==N.cur&&!f&&!N.rev?" cur":""),txt:f||N.rev?s:`<span class="num">${i+1}</span>`}},N.names);focusEl(N.last!=null?".new":".cur")}
 function goN(v,q){const k=norm(v),has=N.names.some(n=>norm(n)==k),j=N.names.findIndex((n,i)=>!N.fill[i]&&norm(n)==k);
 if(j<0){if(has){say("Esa ya la tenías.","bad");return true}if(!q)say("Esa no está en esta línea (o está mal escrita).","bad");return false}
-N.fill[j]=true;const e=nextEmpty(j);say(j==N.cur?"¡Correcto!":"¡Correcto! Era la posición "+(j+1)+".","ok");
+N.fill[j]=true;N.last=j;const e=nextEmpty(j);say(j==N.cur?"¡Correcto!":"¡Correcto! Era la posición "+(j+1)+".","ok");
 if(e<0){N.cur=-1;say("¡Línea completa! 🎉","ok");stop()}else N.cur=e;renderN();return true}
-function skN(){const e=nextEmpty(N.cur<0?0:N.cur);if(e>=0)N.cur=e;renderN()}
+function skN(){const e=nextEmpty(N.cur<0?0:N.cur);if(e>=0)N.cur=e;N.last=null;renderN()}
 function rvN(){N.rev=true;stop();renderN()}
 
 /* ---------- No lineal ---------- */
@@ -164,7 +164,7 @@ F.lit.add(k);F.last=k;say(s.lines.length>1?`¡Combinación! Está en ${s.lines.m
 if(F.lit.size==F.M.size){say("¡Las tienes todas! 🎉","ok");stop()}renderF();return true}
 
 /* ---------- Eventos ---------- */
-const route=(v,q)=>mode=="p"?goP(v,q):mode=="n"?goN(v,q):goF(v,q);
+const route=(v,q)=>mode=="p"?goP(v,q):sel.value=="all"?goF(v,q):goN(v,q);
 const after=()=>{const u=stage.querySelector(".vline:not(.sil)");if(u)u.scrollTop=u.scrollHeight;
 const e=stage.querySelector(".new")||stage.querySelector(".cur")||(u&&u.lastElementChild);if(e)e.scrollIntoView({block:"nearest",inline:"nearest"})};
 inp.addEventListener("input",()=>{const v=inp.value;if(!norm(v)||ended)return;if(route(v,true)){inp.value="";after()}});
@@ -172,12 +172,12 @@ inp.addEventListener("keydown",e=>{if(e.key!="Enter")return;const v=inp.value;
 if(!norm(v)){if(mode=="p"&&(P.over||P.done))reset();return}
 inp.value="";route(v,false);after()});
 skip.onclick=()=>{mode=="p"?skP():skN();inp.focus();after()};
-gu.onclick=()=>{if(mode=="n")rvN();else{F.rev=true;stop();renderF()}};
+gu.onclick=()=>{if(sel.value=="all"){F.rev=true;stop();renderF()}else rvN()};
 $("#new").onclick=reset;sel.onchange=reset;
 $("#tabs").onclick=e=>{const b=e.target.closest(".tab");if(!b)return;mode=b.dataset.m;
 document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x==b));
 $("#desc").textContent=DESC[mode];opts();reset()};
-stage.onclick=e=>{const li=e.target.closest("li");if(!li||mode!="n"||ended)return;const i=+li.dataset.i;if(!N.fill[i]){N.cur=i;renderN();inp.focus()}};
+stage.onclick=e=>{const li=e.target.closest("li");if(!li||mode!="n"||sel.value=="all"||ended)return;const i=+li.dataset.i;if(!N.fill[i]){N.cur=i;N.last=null;renderN();inp.focus()}};
 const th=$("#th"),R=document.documentElement,mq=matchMedia("(prefers-color-scheme: dark)");
 const isDark=()=>R.dataset.theme?R.dataset.theme=="dark":mq.matches;
 const paint=()=>{th.textContent=isDark()?"☀️ Modo claro":"🌙 Modo oscuro"};
