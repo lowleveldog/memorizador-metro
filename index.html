@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Metro de Santiago: memoriza las estaciones</title>
+<meta name="claude:search" content="Juego para memorizar todas las estaciones del Metro de Santiago de Chile. Tiene tres modos: práctica línea por línea desde un terminal, modo normal en orden sin pistas y modo no lineal donde se escriben estaciones en cualquier orden. Estilo quiz de geografía o trivia de transporte.">
+<style>
+:root{--bg:#f7f6f3;--fg:#1d1d1b;--mut:#6b6a66;--card:#fff;--bd:#dedbd3;--ok:#1a7f4b;--bad:#c62828;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17171a;--fg:#ececea;--mut:#9a9994;--card:#222226;--bd:#38383d;--ok:#4cc38a;--bad:#ff6b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17171a;--fg:#ececea;--mut:#9a9994;--card:#222226;--bd:#38383d;--ok:#4cc38a;--bad:#ff6b6b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.4rem;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 16px;font-size:.9rem}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+button,select,input{font:inherit;color:inherit}
+.tab,.btn{border:1px solid var(--bd);background:var(--card);padding:8px 14px;border-radius:10px;cursor:pointer}
+.tab.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+select,input{border:1px solid var(--bd);background:var(--card);padding:10px 12px;border-radius:10px}
+input{flex:1;min-width:180px}
+.desc{font-size:.9rem;color:var(--mut);margin:0 0 12px}
+#msg{min-height:1.4em;margin:0 0 8px;font-weight:600}
+#msg.ok{color:var(--ok)}#msg.bad{color:var(--bad)}
+.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px}
+.hd{border-left:6px solid var(--c);padding-left:10px;font-weight:700;margin-bottom:10px}
+.hd small{display:block;font-weight:400;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--bd);border-radius:999px;padding:4px 10px;font-size:.9rem;display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip.miss{color:var(--bad);border-color:var(--bad)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.slot{text-align:left;border:1px solid var(--bd);background:var(--bg);border-radius:8px;padding:7px 10px;min-height:36px;cursor:pointer;color:var(--mut)}
+.slot.f{color:var(--fg);background:var(--card);border-color:var(--ok)}
+.slot.cur{outline:2px solid var(--c);color:var(--fg)}
+.slot.miss{color:var(--bad);border-color:var(--bad)}
+.stat{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;font-size:.85rem}
+.stat span{border:1px solid var(--bd);border-radius:8px;padding:2px 8px}
+.last{margin-top:12px;font-size:1.1rem}
+h3{font-size:.95rem;margin:14px 0 6px}
+.vline{--c:#8a8a8a;list-style:none;margin:4px 0 0;padding:0 8px 0 0;max-height:60vh;overflow-y:auto}
+.vline li{position:relative;padding:0 0 16px 38px;min-height:30px;line-height:24px}
+.vline li::before{content:"";position:absolute;left:12px;top:0;bottom:0;width:8px;background:var(--c)}
+.vline li:first-child::before{top:14px}
+.vline li:last-child::before{bottom:auto;height:14px}
+.vline li:only-child::before{display:none}
+.vline .nd{position:absolute;left:6px;top:2px;width:20px;height:20px;border-radius:50%;z-index:1}
+.vline .nd::after{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--card)}
+.vline small{color:var(--mut);margin-left:4px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.top .btn{padding:6px 12px;font-size:.85rem;white-space:nowrap}
+.cols{display:flex;gap:20px;overflow:auto;max-height:65vh;padding-bottom:4px}
+.col{min-width:220px;flex:1}
+.cols .vline{max-height:none;overflow:visible;padding:0}
+.sil li{padding-bottom:10px;min-height:34px}
+.sil li::before{opacity:.35}
+.sil .nd{background:var(--bd)}
+.sil li.lit .nd{background:var(--c)}
+.sil li.miss{color:var(--bad)}
+.sil li.miss .nd{background:var(--bad);opacity:.6}
+.sil li.cur .nd{box-shadow:0 0 0 3px var(--c)}
+.sil li.new .nd{animation:pop .7s}
+@keyframes pop{30%{transform:scale(1.6)}}
+.num{color:var(--mut);font-size:.8rem;opacity:.7}
+[data-m="n"] .sil li:not(.lit){cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><h1>Metro de Santiago</h1><button class="btn" id="th" aria-label="Cambiar tema"></button></div>
+<p class="sub">Memoriza todas las estaciones. Solo cuentan las letras: no importan mayúsculas, tildes, espacios ni símbolos. Las estaciones se agregan solas al acertar.</p>
+<div class="tabs" id="tabs">
+<button class="tab on" data-m="p">Práctica</button>
+<button class="tab" data-m="n">Normal</button>
+<button class="tab" data-m="f">No lineal</button>
+</div>
+<p class="desc" id="desc"></p>
+<div class="row"><select id="sel" aria-label="Línea"></select><select id="term" aria-label="Terminal de inicio"></select><button class="btn" id="new">Reiniciar</button></div>
+<div class="row"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escribe una estación…"><button class="btn" id="skip"></button><button class="btn" id="giveup">Rendirme</button></div>
+<div id="msg"></div>
+<div class="card" id="stage"></div>
+</main>
+<script>
+const D={
+"1":["Línea 1","#e3002b","San Pablo|Neptuno|Pajaritos|Las Rejas|Ecuador|San Alberto Hurtado|Universidad de Santiago|Estación Central|Unión Latinoamericana|República|Los Héroes|La Moneda|Universidad de Chile|Santa Lucía|Universidad Católica|Baquedano|Salvador|Manuel Montt|Pedro de Valdivia|Los Leones|Tobalaba|El Golf|Alcántara|Escuela Militar|Manquehue|Hernando de Magallanes|Los Dominicos"],
+"2":["Línea 2","#f2b705","Vespucio Norte|Zapadores|Dorsal|Einstein|Cementerios|Cerro Blanco|Patronato|Puente Cal y Canto|Santa Ana|Los Héroes|Toesca|Parque O'Higgins|Rondizzoni|Franklin|El Llano|San Miguel|Lo Vial|Departamental|Ciudad del Niño|Lo Ovalle|El Parrón|La Cisterna|El Bosque|Observatorio|Copa Lo Martínez|Hospital El Pino"],
+"3":["Línea 3","#7a4a21","Plaza Quilicura|Lo Cruzat|Ferrocarril|Los Libertadores|Cardenal Caro|Vivaceta|Conchalí|Plaza Chacabuco|Hospitales|Puente Cal y Canto|Plaza de Armas|Universidad de Chile|Parque Almagro|Matta|Irarrázaval|Monseñor Eyzaguirre|Ñuñoa|Chile España|Villa Frei|Plaza Egaña|Fernando Castillo Velasco"],
+"4":["Línea 4","#1b3f94","Tobalaba|Cristóbal Colón|Francisco Bilbao|Príncipe de Gales|Simón Bolívar|Plaza Egaña|Los Orientales|Grecia|Los Presidentes|Quilín|Las Torres|Macul|Vicuña Mackenna|Vicente Valdés|Rojas Magallanes|Trinidad|San José de la Estrella|Los Quillayes|Elisa Correa|Hospital Sótero del Río|Protectora de la Infancia|Las Mercedes|Plaza de Puente Alto"],
+"4A":["Línea 4A","#4aa3df","Vicuña Mackenna|Santa Julia|La Granja|Santa Rosa|San Ramón|La Cisterna"],
+"5":["Línea 5","#00a651","Plaza de Maipú|Santiago Bueras|Del Sol|Monte Tabor|Las Parcelas|Laguna Sur|Barrancas|Pudahuel|San Pablo|Lo Prado|Blanqueado|Gruta de Lourdes|Quinta Normal|Cumming|Santa Ana|Plaza de Armas|Bellas Artes|Baquedano|Parque Bustamante|Santa Isabel|Irarrázaval|Ñuble|Rodrigo de Araya|Carlos Valdovinos|Camino Agrícola|San Joaquín|Pedrero|Mirador|Bellavista de La Florida|Vicente Valdés"],
+"6":["Línea 6","#8e44ad","Lo Errázuriz|Cerrillos|Lo Valledor|Presidente Pedro Aguirre Cerda|Franklin|Bío Bío|Ñuble|Estadio Nacional|Ñuñoa|Inés de Suárez|Los Leones|Isidora Goyenechea"]
+};
+const keys=Object.keys(D),st=k=>D[k][2].split("|");
+const $=s=>document.querySelector(s);
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z]/g,"");
+const DESC={
+p:"Se te da una estación terminal (al azar, en cualquier sentido). Escribe la siguiente, y la siguiente… Si no te acuerdas, se revela y empiezas de nuevo.",
+n:"Sin pistas. Escribe estaciones: se encienden en su posición. Puedes omitir una o tocar cualquier estación apagada para saltar a ella.",
+f:"Escribe estaciones en cualquier orden; si existen en el alcance elegido, se encienden solas en la silueta de su línea."
+};
+let mode="p",P,N,F,best=0,ended=false;
+const sel=$("#sel"),inp=$("#in"),msg=$("#msg"),stage=$("#stage"),skip=$("#skip"),gu=$("#giveup"),term=$("#term");
+const X=new Map();
+function say(t,c){msg.textContent=t||"";msg.className=c||"";if(c=="bad"){msg.classList.remove("shake");void msg.offsetWidth;msg.classList.add("shake")}}
+function opts(){const o=[];if(mode=="p")o.push(["r","Todas (al azar)"]);if(mode=="f")o.push(["all","Toda la red"]);keys.forEach(k=>o.push([k,D[k][0]]));
+sel.innerHTML=o.map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}
+function terms(){const v=term.value||"r",l=sel.value,a=l=="r"||l=="all"?null:st(l);term.style.display=mode=="f"?"none":"";
+term.innerHTML=[["1",a?"Desde "+a[0]:"Terminal 1"],["2",a?"Desde "+a[a.length-1]:"Terminal 2"],["r","Terminal al azar"]].map(([x,t])=>`<option value="${x}">${t}</option>`).join("");term.value=v}
+function ui(){skip.style.display=mode=="f"||ended?"none":"";gu.style.display=mode=="p"||ended?"none":"";skip.textContent=mode=="p"?"No me acuerdo":"Omitir"}
+function reset(){terms();say("");ended=false;inp.disabled=false;inp.value="";stage.dataset.m=mode;if(mode=="p")startP();else if(mode=="n")startN();else startF();ui();inp.focus()}
+function stop(){ended=true;inp.disabled=true;ui()}
+const vl=(a,c)=>`<ul class="vline" style="--c:${c}">${a.map(([n,ls])=>`<li><i class="nd" style="background:${ls.length>1?"conic-gradient("+ls.map((k,i)=>D[k][1]+" "+(i*100/ls.length)+"% "+((i+1)*100/ls.length)+"%").join(",")+")":D[ls[0]][1]}"></i>${n}${ls.length>1?` <small>${ls.map(k=>"L"+k).join(" · ")}</small>`:""}</li>`).join("")}</ul>`;
+const ring=ls=>ls.length>1?"conic-gradient("+ls.map((k,i)=>D[k][1]+" "+(i*100/ls.length)+"% "+((i+1)*100/ls.length)+"%").join(",")+")":D[ls[0]][1];
+function cols(ks,fn,ov){return `<div class="cols" id="cols">${ks.map(k=>{const a=ov||st(k),r=a.map((s,i)=>fn(k,i,s));
+return `<div class="col"><div class="hd" style="--c:${D[k][1]}">${D[k][0]}<small>${r.filter(x=>x.cls.includes("lit")).length}/${a.length}</small></div><ul class="vline sil" style="--c:${D[k][1]}">${a.map((s,i)=>`<li data-i="${i}" class="${r[i].cls}"><i class="nd"${r[i].bg?` style="background:${r[i].bg}"`:""}></i>${r[i].txt}</li>`).join("")}</ul></div>`}).join("")}</div>`}
+function focusEl(q){const b=$("#cols"),e=b&&b.querySelector(q);if(!e)return;const a=e.getBoundingClientRect(),r=b.getBoundingClientRect();
+if(a.top<r.top+30||a.bottom>r.bottom-30)b.scrollTop+=a.top-r.top-r.height/2;
+if(a.left<r.left||a.right>r.right)b.scrollLeft+=a.left-r.left-20}
+
+/* ---------- Práctica ---------- */
+function startP(){const ln=sel.value=="r"?keys[Math.floor(Math.random()*keys.length)]:sel.value;
+const tv=term.value,seq=st(ln).slice();if(tv=="2"||(tv=="r"&&Math.random()<.5))seq.reverse();P={ln,seq,i:0,over:false,done:false};renderP()}
+function renderP(){const{ln,seq,i}=P;let h=`<div class="hd" style="--c:${D[ln][1]}">${D[ln][0]}<small>De ${seq[0]} hacia ${seq[seq.length-1]}</small></div>
+<div class="stat"><span>Llevas ${i+1}/${seq.length}</span><span>Mejor racha: ${best+1}</span></div>
+${vl(seq.slice(0,i+1).map(n=>[n,[ln]]),D[ln][1])}`;
+if(P.over)h+=`<p class="last">Era: <b>${seq[i+1]}</b>. Pulsa Enter o Reiniciar para empezar de nuevo.</p>`;
+if(P.done)h+=`<p class="last">¡Línea completa! 🎉 Pulsa Reiniciar para otra ronda.</p>`;
+stage.innerHTML=h}
+function goP(v,q){if(P.over||P.done){if(!q)reset();return false}
+if(norm(v)==norm(P.seq[P.i+1])){P.i++;best=Math.max(best,P.i);say("¡Correcto!","ok");if(P.i==P.seq.length-1){P.done=true;stop()}renderP();return true}
+if(!q)say("No es esa. Reintenta o pulsa No me acuerdo.","bad");return false}
+function skP(){if(P.over||P.done)return;P.over=true;say("");renderP()}
+
+/* ---------- Normal ---------- */
+function startN(){const tv=term.value,names=st(sel.value).slice();if(tv=="2"||(tv=="r"&&Math.random()<.5))names.reverse();N={ln:sel.value,names,fill:names.map(()=>false),cur:0,rev:false};renderN()}
+function nextEmpty(from){const n=N.names.length;for(let d=1;d<=n;d++){const j=(from+d)%n;if(!N.fill[j])return j}return -1}
+function renderN(){stage.innerHTML=cols([N.ln],(k,i,s)=>{const f=N.fill[i];return{cls:(f?"lit":N.rev?"miss":"")+(i==N.cur&&!f&&!N.rev?" cur":""),txt:f||N.rev?s:`<span class="num">${i+1}</span>`}},N.names);focusEl(".cur")}
+function goN(v,q){const k=norm(v),has=N.names.some(n=>norm(n)==k),j=N.names.findIndex((n,i)=>!N.fill[i]&&norm(n)==k);
+if(j<0){if(has){say("Esa ya la tenías.","bad");return true}if(!q)say("Esa no está en esta línea (o está mal escrita).","bad");return false}
+N.fill[j]=true;const e=nextEmpty(j);say(j==N.cur?"¡Correcto!":"¡Correcto! Era la posición "+(j+1)+".","ok");
+if(e<0){N.cur=-1;say("¡Línea completa! 🎉","ok");stop()}else N.cur=e;renderN();return true}
+function skN(){const e=nextEmpty(N.cur<0?0:N.cur);if(e>=0)N.cur=e;renderN()}
+function rvN(){N.rev=true;stop();renderN()}
+
+/* ---------- No lineal ---------- */
+function startF(){const scope=sel.value=="all"?keys:[sel.value],M=new Map();
+scope.forEach(k=>st(k).forEach(n=>{const q=norm(n);if(!M.has(q))M.set(q,{lines:[]});M.get(q).lines.push(k)}));
+F={scope,M,lit:new Set(),rev:false,last:null};renderF()}
+function renderF(){const{scope,M,lit,rev,last}=F;
+stage.innerHTML=`<div class="stat"><span>Total: ${lit.size}/${M.size}</span></div>`+cols(scope,(k,i,s)=>{const q=norm(s),l=lit.has(q);return{cls:(l?"lit":rev?"miss":"")+(l&&q==last?" new":""),txt:l||rev?s:"",bg:l?ring(M.get(q).lines):""}});
+focusEl(".new")}
+function goF(v,q){const k=norm(v),s=F.M.get(k);
+if(!s){if(!q)say("Esa no está en la lista elegida (o está mal escrita).","bad");return false}
+if(F.lit.has(k)){say("Esa ya la tenías.","bad");return true}
+F.lit.add(k);F.last=k;say(s.lines.length>1?`¡Combinación! Está en ${s.lines.map(x=>D[x][0]).join(" y ")}.`:"¡Agregada!","ok");
+if(F.lit.size==F.M.size){say("¡Las tienes todas! 🎉","ok");stop()}renderF();return true}
+
+/* ---------- Eventos ---------- */
+const route=(v,q)=>mode=="p"?goP(v,q):mode=="n"?goN(v,q):goF(v,q);
+const after=()=>{const u=stage.querySelector(".vline:not(.sil)");if(u)u.scrollTop=u.scrollHeight};
+inp.addEventListener("input",()=>{const v=inp.value;if(!norm(v)||ended)return;if(route(v,true)){inp.value="";after()}});
+inp.addEventListener("keydown",e=>{if(e.key!="Enter")return;const v=inp.value;
+if(!norm(v)){if(mode=="p"&&(P.over||P.done))reset();return}
+inp.value="";route(v,false);after()});
+skip.onclick=()=>{mode=="p"?skP():skN();inp.focus()};
+gu.onclick=()=>{if(mode=="n")rvN();else{F.rev=true;stop();renderF()}};
+$("#new").onclick=reset;sel.onchange=reset;
+$("#tabs").onclick=e=>{const b=e.target.closest(".tab");if(!b)return;mode=b.dataset.m;
+document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x==b));
+$("#desc").textContent=DESC[mode];opts();reset()};
+stage.onclick=e=>{const li=e.target.closest("li");if(!li||mode!="n"||ended)return;const i=+li.dataset.i;if(!N.fill[i]){N.cur=i;renderN();inp.focus()}};
+const th=$("#th"),R=document.documentElement,mq=matchMedia("(prefers-color-scheme: dark)");
+const isDark=()=>R.dataset.theme?R.dataset.theme=="dark":mq.matches;
+const paint=()=>{th.textContent=isDark()?"☀️ Modo claro":"🌙 Modo oscuro"};
+th.onclick=()=>{R.dataset.theme=isDark()?"light":"dark";paint()};
+$("#desc").textContent=DESC.p;opts();reset();paint();
+</script>
+</body>
+</html>
