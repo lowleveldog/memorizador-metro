@@ -70,6 +70,9 @@ h3{font-size:.95rem;margin:14px 0 6px}
 .dock{position:sticky;bottom:0;z-index:5;background:var(--bg);padding:10px 0 calc(6px + env(safe-area-inset-bottom,0px));margin-top:8px}
 .dock .row{margin-bottom:0}
 #msg{margin:0 0 6px}
+.vline li.miss{color:var(--bad);font-weight:600}
+.vline li.miss .nd{background:var(--bad)!important}
+html{scroll-padding-bottom:var(--dock,90px)}
 </style>
 </head>
 <body>
@@ -100,7 +103,7 @@ const keys=Object.keys(D),st=k=>D[k][2].split("|");
 const $=s=>document.querySelector(s);
 const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z]/g,"");
 const DESC={
-p:"Se te da una estación terminal (al azar, en cualquier sentido). Escribe la siguiente, y la siguiente… Si no te acuerdas, se revela y empiezas de nuevo.",
+p:"Se te da una estación terminal. Escribe la siguiente, y la siguiente… Si no te acuerdas, pulsa No me acuerdo: la estación se revela en rojo y sigues con el resto de la línea.",
 n:"Sin pistas. Escribe estaciones: se encienden en su posición. Puedes omitir una o tocar cualquier estación apagada para saltar a ella.",
 f:"Escribe estaciones en cualquier orden; si existen en el alcance elegido, se encienden solas en la silueta de su línea."
 };
@@ -115,7 +118,7 @@ term.innerHTML=[["1",a?"Desde "+a[0]:"Terminal 1"],["2",a?"Desde "+a[a.length-1]
 function ui(){skip.style.display=mode=="f"||ended?"none":"";gu.style.display=mode=="p"||ended?"none":"";skip.textContent=mode=="p"?"No me acuerdo":"Omitir"}
 function reset(){terms();say("");ended=false;inp.disabled=false;inp.value="";stage.dataset.m=mode;if(mode=="p")startP();else if(mode=="n")startN();else startF();ui();inp.focus()}
 function stop(){ended=true;inp.disabled=true;ui()}
-const vl=(a,c)=>`<ul class="vline" style="--c:${c}">${a.map(([n,ls])=>`<li><i class="nd" style="background:${ls.length>1?"conic-gradient("+ls.map((k,i)=>D[k][1]+" "+(i*100/ls.length)+"% "+((i+1)*100/ls.length)+"%").join(",")+")":D[ls[0]][1]}"></i>${n}${ls.length>1?` <small>${ls.map(k=>"L"+k).join(" · ")}</small>`:""}</li>`).join("")}</ul>`;
+const vl=(a,c)=>`<ul class="vline" style="--c:${c}">${a.map(([n,ls,m])=>`<li${m?' class="miss"':""}><i class="nd" style="background:${ls.length>1?"conic-gradient("+ls.map((k,i)=>D[k][1]+" "+(i*100/ls.length)+"% "+((i+1)*100/ls.length)+"%").join(",")+")":D[ls[0]][1]}"></i>${n}${ls.length>1?` <small>${ls.map(k=>"L"+k).join(" · ")}</small>`:""}</li>`).join("")}</ul>`;
 const ring=ls=>ls.length>1?"conic-gradient("+ls.map((k,i)=>D[k][1]+" "+(i*100/ls.length)+"% "+((i+1)*100/ls.length)+"%").join(",")+")":D[ls[0]][1];
 function cols(ks,fn,ov){return `<div class="cols" id="cols">${ks.map(k=>{const a=ov||st(k),r=a.map((s,i)=>fn(k,i,s));
 return `<div class="col"><div class="hd" style="--c:${D[k][1]}">${D[k][0]}<small>${r.filter(x=>x.cls.includes("lit")).length}/${a.length}</small></div><ul class="vline sil" style="--c:${D[k][1]}">${a.map((s,i)=>`<li data-i="${i}" class="${r[i].cls}"><i class="nd"${r[i].bg?` style="background:${r[i].bg}"`:""}></i>${r[i].txt}</li>`).join("")}</ul></div>`}).join("")}</div>`}
@@ -125,17 +128,16 @@ if(a.left<r.left||a.right>r.right)b.scrollLeft+=a.left-r.left-20}
 
 /* ---------- Práctica ---------- */
 function startP(){const ln=sel.value=="r"?keys[Math.floor(Math.random()*keys.length)]:sel.value;
-const tv=term.value,seq=st(ln).slice();if(tv=="2"||(tv=="r"&&Math.random()<.5))seq.reverse();P={ln,seq,i:0,over:false,done:false};renderP()}
-function renderP(){const{ln,seq,i}=P;let h=`<div class="hd" style="--c:${D[ln][1]}">${D[ln][0]}<small>De ${seq[0]} hacia ${seq[seq.length-1]}</small></div>
-<div class="stat"><span>Llevas ${i+1}/${seq.length}</span><span>Mejor racha: ${best+1}</span></div>
-${vl(seq.slice(0,i+1).map(n=>[n,[ln]]),D[ln][1])}`;
-if(P.over)h+=`<p class="last">Era: <b>${seq[i+1]}</b>. Pulsa Enter o Reiniciar para empezar de nuevo.</p>`;
-if(P.done)h+=`<p class="last">¡Línea completa! 🎉 Pulsa Reiniciar para otra ronda.</p>`;
+const tv=term.value,seq=st(ln).slice();if(tv=="2"||(tv=="r"&&Math.random()<.5))seq.reverse();P={ln,seq,i:0,miss:new Set(),done:false};renderP()}
+function renderP(){const{ln,seq,i,miss}=P;let h=`<div class="hd" style="--c:${D[ln][1]}">${D[ln][0]}<small>De ${seq[0]} hacia ${seq[seq.length-1]}</small></div>
+<div class="stat"><span>Llevas ${i+1}/${seq.length}</span><span>Olvidadas: ${miss.size}</span></div>
+${vl(seq.slice(0,i+1).map((n,x)=>[n,[ln],miss.has(x)]),D[ln][1])}`;
+if(P.done)h+=`<p class="last">¡Línea completa! 🎉 ${miss.size?"Olvidaste "+miss.size+" de "+seq.length+" estaciones.":"¡Sin olvidos!"} Pulsa Reiniciar para otra ronda.</p>`;
 stage.innerHTML=h}
-function goP(v,q){if(P.over||P.done){if(!q)reset();return false}
-if(norm(v)==norm(P.seq[P.i+1])){P.i++;best=Math.max(best,P.i);say("¡Correcto!","ok");if(P.i==P.seq.length-1){P.done=true;stop()}renderP();return true}
+function goP(v,q){if(P.done){if(!q)reset();return false}
+if(norm(v)==norm(P.seq[P.i+1])){P.i++;say("¡Correcto!","ok");if(P.i==P.seq.length-1){P.done=true;stop()}renderP();return true}
 if(!q)say("No es esa. Reintenta o pulsa No me acuerdo.","bad");return false}
-function skP(){if(P.over||P.done)return;P.over=true;say("");renderP()}
+function skP(){if(P.done)return;P.i++;P.miss.add(P.i);say("Era: "+P.seq[P.i],"bad");if(P.i==P.seq.length-1){P.done=true;stop()}renderP()}
 
 /* ---------- Normal ---------- */
 function startN(){const tv=term.value,names=st(sel.value).slice();if(tv=="2"||(tv=="r"&&Math.random()<.5))names.reverse();N={ln:sel.value,names,fill:names.map(()=>false),cur:0,rev:false};renderN()}
@@ -163,12 +165,13 @@ if(F.lit.size==F.M.size){say("¡Las tienes todas! 🎉","ok");stop()}renderF();r
 
 /* ---------- Eventos ---------- */
 const route=(v,q)=>mode=="p"?goP(v,q):mode=="n"?goN(v,q):goF(v,q);
-const after=()=>{const u=stage.querySelector(".vline:not(.sil)");if(u)u.scrollTop=u.scrollHeight};
+const after=()=>{const u=stage.querySelector(".vline:not(.sil)");if(u)u.scrollTop=u.scrollHeight;
+const e=stage.querySelector(".new")||stage.querySelector(".cur")||(u&&u.lastElementChild);if(e)e.scrollIntoView({block:"nearest",inline:"nearest"})};
 inp.addEventListener("input",()=>{const v=inp.value;if(!norm(v)||ended)return;if(route(v,true)){inp.value="";after()}});
 inp.addEventListener("keydown",e=>{if(e.key!="Enter")return;const v=inp.value;
 if(!norm(v)){if(mode=="p"&&(P.over||P.done))reset();return}
 inp.value="";route(v,false);after()});
-skip.onclick=()=>{mode=="p"?skP():skN();inp.focus()};
+skip.onclick=()=>{mode=="p"?skP():skN();inp.focus();after()};
 gu.onclick=()=>{if(mode=="n")rvN();else{F.rev=true;stop();renderF()}};
 $("#new").onclick=reset;sel.onchange=reset;
 $("#tabs").onclick=e=>{const b=e.target.closest(".tab");if(!b)return;mode=b.dataset.m;
@@ -179,6 +182,7 @@ const th=$("#th"),R=document.documentElement,mq=matchMedia("(prefers-color-schem
 const isDark=()=>R.dataset.theme?R.dataset.theme=="dark":mq.matches;
 const paint=()=>{th.textContent=isDark()?"☀️ Modo claro":"🌙 Modo oscuro"};
 th.onclick=()=>{R.dataset.theme=isDark()?"light":"dark";paint()};
+const dk=document.querySelector(".dock");new ResizeObserver(()=>R.style.setProperty("--dock",dk.offsetHeight+16+"px")).observe(dk);
 $("#desc").textContent=DESC.p;opts();reset();paint();
 </script>
 </body>
