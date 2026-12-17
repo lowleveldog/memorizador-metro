@@ -67,6 +67,9 @@ h3{font-size:.95rem;margin:14px 0 6px}
 @keyframes pop{30%{transform:scale(1.6)}}
 .num{color:var(--mut);font-size:.8rem;opacity:.7}
 [data-m="n"] .sil li:not(.lit){cursor:pointer}
+.dock{position:sticky;bottom:0;z-index:5;background:var(--bg);padding:10px 0 calc(6px + env(safe-area-inset-bottom,0px));margin-top:8px}
+.dock .row{margin-bottom:0}
+#msg{margin:0 0 6px}
 </style>
 </head>
 <body>
@@ -80,9 +83,8 @@ h3{font-size:.95rem;margin:14px 0 6px}
 </div>
 <p class="desc" id="desc"></p>
 <div class="row"><select id="sel" aria-label="Línea"></select><select id="term" aria-label="Terminal de inicio"></select><button class="btn" id="new">Reiniciar</button></div>
-<div class="row"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escribe una estación…"><button class="btn" id="skip"></button><button class="btn" id="giveup">Rendirme</button></div>
-<div id="msg"></div>
 <div class="card" id="stage"></div>
+<div class="dock"><div id="msg"></div><div class="row"><input id="in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escribe una estación…"><button class="btn" id="skip"></button><button class="btn" id="giveup">Rendirme</button></div></div>
 </main>
 <script>
 const D={
